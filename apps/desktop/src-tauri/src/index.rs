@@ -1912,7 +1912,6 @@ mod tests {
             .map(|t| (t.key.as_str(), t.minutes, t.sessions))
             .collect();
         assert_eq!(tags, [("a", 105, 2), ("b", 60, 1)]);
-        assert_eq!(d.habits.len(), 1);
         assert_eq!(d.calendar.len(), 371);
     }
 
@@ -1967,7 +1966,7 @@ mod tests {
             ),
             (0, 1, 1)
         );
-        assert!(d.habits[0].days[29].note);
+        assert!(d.calendar[370].done);
     }
 
     #[test]

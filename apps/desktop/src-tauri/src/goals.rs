@@ -27,7 +27,7 @@ pub const MAX_AMOUNT: i64 = 1_000_000;
 pub const COUNT_PLACEHOLDER_MINUTES: u32 = 60;
 const MAX_NAME: usize = 80;
 const MAX_UNIT: usize = 24;
-const STRIP_DAYS: i64 = 14;
+const STRIP_DAYS: i64 = 30;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -164,7 +164,8 @@ pub struct GoalProgress {
     pub current_streak: i64,
     pub longest_streak: i64,
     pub end: Option<String>,
-    pub last14: Vec<DayCell>,
+    /// The last 30 elapsed days, oldest first (Goals page and dashboard habits).
+    pub recent: Vec<DayCell>,
 }
 
 /// What a created goal reports back.
@@ -765,7 +766,7 @@ pub fn progress(goal: &Goal, minutes: &BTreeMap<Date, i64>, today: Date) -> Goal
         current_streak: 0,
         longest_streak: 0,
         end: end.map(|e| e.to_string()),
-        last14: Vec::new(),
+        recent: Vec::new(),
     };
     if status == Status::Upcoming {
         return p;
@@ -803,7 +804,7 @@ pub fn progress(goal: &Goal, minutes: &BTreeMap<Date, i64>, today: Date) -> Goal
         p.today_minutes = minutes.get(&today).copied().unwrap_or(0);
     }
     let first = (p.elapsed_days - STRIP_DAYS).max(0);
-    p.last14 = (first..p.elapsed_days)
+    p.recent = (first..p.elapsed_days)
         .map(|i| {
             let day = day_at(i);
             let m = minutes.get(&day).copied().unwrap_or(0);
@@ -1083,7 +1084,7 @@ mod tests {
             (0, 0, 0, 0)
         );
         assert_eq!((p.current_streak, p.longest_streak), (0, 0));
-        assert!(p.last14.is_empty());
+        assert!(p.recent.is_empty());
         assert_eq!(p.end.as_deref(), Some("2026-10-24"));
     }
 
@@ -1094,7 +1095,7 @@ mod tests {
         assert_eq!(p.status, Status::Active);
         assert_eq!(p.elapsed_days, 1);
         assert_eq!(p.today_minutes, 5);
-        assert_eq!(p.last14.len(), 1);
+        assert_eq!(p.recent.len(), 1);
     }
 
     #[test]
@@ -1114,8 +1115,8 @@ mod tests {
         assert_eq!(p.met_days, 3);
         assert_eq!(p.total_minutes, 180);
         assert_eq!(p.today_minutes, 0);
-        assert_eq!(p.last14.len(), 3);
-        assert_eq!(p.last14.last().unwrap().date, "2026-10-03");
+        assert_eq!(p.recent.len(), 3);
+        assert_eq!(p.recent.last().unwrap().date, "2026-10-03");
         // the run ended on the last day, so it is the final streak
         assert_eq!(p.current_streak, 3);
         assert_eq!(p.longest_streak, 3);
@@ -1149,37 +1150,37 @@ mod tests {
         let p = progress(&g, &mins(&[]), d("2030-01-01"));
         assert_eq!(p.status, Status::Active);
         assert_eq!(p.end, None);
-        assert_eq!(p.last14.len(), 14);
-        assert_eq!(p.last14[13].date, "2030-01-01");
+        assert_eq!(p.recent.len(), 30);
+        assert_eq!(p.recent[29].date, "2030-01-01");
     }
 
     #[test]
-    fn last14_window_edges() {
-        let today = d("2026-10-21");
-        // 13 days old: 13 cells
-        let p = progress(&goal("2026-10-09", None, 60), &mins(&[]), today);
-        assert_eq!(p.elapsed_days, 13);
-        assert_eq!(p.last14.len(), 13);
-        assert_eq!(p.last14[0].date, "2026-10-09");
-        // exactly 14 days old
-        let p = progress(&goal("2026-10-08", None, 60), &mins(&[]), today);
-        assert_eq!(p.last14.len(), 14);
-        assert_eq!(p.last14[0].date, "2026-10-08");
-        // 15 days old: oldest dropped
-        let m = mins(&[("2026-10-09", 30), ("2026-10-21", 60)]);
-        let p = progress(&goal("2026-10-07", None, 60), &m, today);
-        assert_eq!(p.last14.len(), 14);
-        assert_eq!(p.last14[0].date, "2026-10-08");
-        assert_eq!(p.last14[13].date, "2026-10-21");
+    fn recent_strip_is_30_days() {
+        let today = d("2026-10-31");
+        // 29 days old: 29 cells
+        let p = progress(&goal("2026-10-03", None, 60), &mins(&[]), today);
+        assert_eq!(p.elapsed_days, 29);
+        assert_eq!(p.recent.len(), 29);
+        assert_eq!(p.recent[0].date, "2026-10-03");
+        // exactly 30 days old
+        let p = progress(&goal("2026-10-02", None, 60), &mins(&[]), today);
+        assert_eq!(p.recent.len(), 30);
+        assert_eq!(p.recent[0].date, "2026-10-02");
+        // 40 days old: only the last 30, the last one today
+        let m = mins(&[("2026-10-03", 30), ("2026-10-31", 60)]);
+        let p = progress(&goal("2026-09-22", None, 60), &m, today);
+        assert_eq!(p.recent.len(), 30);
+        assert_eq!(p.recent[0].date, "2026-10-02");
+        assert_eq!(p.recent[29].date, "2026-10-31");
         assert_eq!(
-            p.last14[1],
+            p.recent[1],
             DayCell {
-                date: "2026-10-09".into(),
+                date: "2026-10-03".into(),
                 minutes: 30,
                 met: false
             }
         );
-        assert!(p.last14[13].met);
+        assert!(p.recent[29].met);
     }
 
     // ---- database
@@ -1391,7 +1392,7 @@ mod tests {
                 "status": "active", "todayMinutes": 36, "elapsedDays": 1, "metDays": 0,
                 "doneDays": 1, "score": 600,
                 "totalMinutes": 36, "currentStreak": 1, "longestStreak": 1, "end": "2026-11-19",
-                "last14": [{"date": "2026-10-21", "minutes": 36, "met": false}]
+                "recent": [{"date": "2026-10-21", "minutes": 36, "met": false}]
             })
         );
     }

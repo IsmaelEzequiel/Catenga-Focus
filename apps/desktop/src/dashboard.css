@@ -283,13 +283,17 @@ i.habit__cell {
   cursor: default;
 }
 
-.habit__cell[data-state="done"] {
+.habit__cell[data-state="met"] {
   background: var(--color-sun);
 }
 
-.habit__cell[data-state="note"] {
+.habit__cell[data-state="partial"] {
   background: transparent;
   border-color: var(--color-sun);
+}
+
+.habit__cell[data-state="before"] {
+  opacity: 0.4;
 }
 
 .habit__cell--today {

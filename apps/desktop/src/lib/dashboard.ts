@@ -1,4 +1,4 @@
-import type { CalendarCell, DashRange, DayCell, TagStat } from "../api";
+import type { CalendarCell, DashRange, TagStat } from "../api";
 
 export const RANGES: { value: DashRange; label: string }[] = [
   { value: "week", label: "This week" },
@@ -95,14 +95,6 @@ export function fmtDayShort(date: string): string {
 
 export function cellLabel(date: string, minutes: number): string {
   return `${fmtDayShort(date)} · ${minutes > 0 ? fmtDuration(minutes) : "no activity"}`;
-}
-
-export function habitCellLabel(cell: DayCell): string {
-  const when = fmtDayShort(cell.date);
-  if (cell.minutes > 0 && cell.note) return `${when} · ${fmtDuration(cell.minutes)} and a note`;
-  if (cell.minutes > 0) return `${when} · ${fmtDuration(cell.minutes)}`;
-  if (cell.note) return `${when} · note only`;
-  return `${when} · not done`;
 }
 
 /** True when a session is counted under more than one group (it has several tags). */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarCell, TagStat } from "../api";
-import { barPercent, cellLabel, countsSessionsTwice, defaultOpenTag, fmtDuration, habitCellLabel, heatBucket, heatLayout, isValidRange, RANGES } from "./dashboard";
+import { barPercent, cellLabel, countsSessionsTwice, defaultOpenTag, fmtDuration, heatBucket, heatLayout, isValidRange, RANGES } from "./dashboard";
 
 const cal = (start: string, days: number): CalendarCell[] => {
   const [y, m, d] = start.split("-").map(Number);
@@ -90,13 +90,6 @@ describe("labels", () => {
   it("cellLabel_shows_weekday_date_and_duration", () => {
     expect(cellLabel("2026-10-21", 135)).toBe("Wed 21 Oct · 2h 15m");
     expect(cellLabel("2026-10-21", 0)).toBe("Wed 21 Oct · no activity");
-  });
-  it("habitCellLabel_distinguishes_timer_note_and_none", () => {
-    const d = { date: "2026-10-20", minutes: 30, done: true, note: false };
-    expect(habitCellLabel(d)).toBe("Tue 20 Oct · 30m");
-    expect(habitCellLabel({ ...d, minutes: 0, note: true })).toBe("Tue 20 Oct · note only");
-    expect(habitCellLabel({ ...d, minutes: 30, note: true })).toBe("Tue 20 Oct · 30m and a note");
-    expect(habitCellLabel({ ...d, minutes: 0, done: false })).toBe("Tue 20 Oct · not done");
   });
 });
 

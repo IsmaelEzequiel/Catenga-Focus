@@ -8,6 +8,7 @@ import {
   fmtGoalAmount,
   fromMinutes,
   goalExtras,
+  goalHabitCell,
   goalMetaLine,
   goalSubjectText,
   goalSummary,
@@ -48,7 +49,7 @@ const goal = (over: Partial<GoalProgress> = {}, g: Partial<GoalProgress["goal"]>
   currentStreak: 2,
   longestStreak: 4,
   end: "2026-11-08",
-  last14: [
+  recent: [
     { date: "2026-10-20", minutes: 60, met: true },
     { date: "2026-10-21", minutes: 40, met: false },
   ],
@@ -224,7 +225,7 @@ describe("applyLive", () => {
   it("adds_live_minutes_to_today", () => {
     const r = applyLive(goal(), 10, today);
     expect(r.todayMinutes).toBe(10);
-    expect(r.last14[1].minutes).toBe(50);
+    expect(r.recent[1].minutes).toBe(50);
     expect(r.metDays).toBe(9);
   });
   it("crossing_target_marks_met_without_bumping_a_streak_today_already_counted", () => {
@@ -233,7 +234,7 @@ describe("applyLive", () => {
     expect(r.metDays).toBe(10);
     expect(r.currentStreak).toBe(4);
     expect(r.score).toBe(1000);
-    expect(r.last14[1].met).toBe(true);
+    expect(r.recent[1].met).toBe(true);
   });
   it("the_first_live_minute_bumps_the_streak", () => {
     const r = applyLive(goal({ todayMinutes: 0, currentStreak: 4, longestStreak: 4, doneDays: 7 }), 1, today);
@@ -248,7 +249,7 @@ describe("applyLive", () => {
     expect(applyLive(g, 30, today)).toBe(g);
   });
   it("already_met_is_not_counted_twice", () => {
-    const r = applyLive(goal({ todayMinutes: 70, metDays: 10, last14: [{ date: today, minutes: 70, met: true }] }), 5, today);
+    const r = applyLive(goal({ todayMinutes: 70, metDays: 10, recent: [{ date: today, minutes: 70, met: true }] }), 5, today);
     expect(r.metDays).toBe(10);
     expect(r.currentStreak).toBe(2);
   });
@@ -261,8 +262,8 @@ describe("applyLive", () => {
     expect(applyLive(done, 30, today)).toBe(done);
   });
   it("adds_a_today_cell_when_missing", () => {
-    const r = applyLive(goal({ last14: [] }), 7, today);
-    expect(r.last14).toEqual([{ date: today, minutes: 7, met: false }]);
+    const r = applyLive(goal({ recent: [] }), 7, today);
+    expect(r.recent).toEqual([{ date: today, minutes: 7, met: false }]);
   });
 });
 
@@ -436,5 +437,32 @@ describe("goalsSummary", () => {
     expect(s.success).toEqual({ value: "—", sub: "no active goals" });
     expect(s.streak).toEqual({ value: "0", sub: "no active goals" });
     expect(s.logged).toEqual({ value: "0m", sub: "all focus today" });
+  });
+});
+
+describe("goal habits on the dashboard", () => {
+  it("stripCells_takes_a_length", () => {
+    const cells = stripCells([], "2026-09-01", "2026-10-21", 30);
+    expect(cells).toHaveLength(30);
+    expect(cells[0].date).toBe("2026-09-22");
+    expect(cells[29].date).toBe("2026-10-21");
+  });
+
+  it("goalHabitCell_time_goal_states_and_labels", () => {
+    const p = goal();
+    const cell = { date: "2026-10-20", minutes: 60, met: true, placeholder: false };
+    expect(goalHabitCell(cell, p)).toEqual({ state: "met", label: "Tue 20 Oct · 1h · met" });
+    expect(goalHabitCell({ ...cell, minutes: 30, met: false }, p)).toEqual({ state: "partial", label: "Tue 20 Oct · 30m" });
+    expect(goalHabitCell({ ...cell, minutes: 0, met: false }, p)).toEqual({ state: "none", label: "Tue 20 Oct · nothing" });
+    expect(goalHabitCell({ ...cell, minutes: 0, met: false, placeholder: true }, p)).toEqual({
+      state: "before",
+      label: "Tue 20 Oct · before the goal started",
+    });
+  });
+
+  it("goalHabitCell_count_goal_uses_the_unit", () => {
+    const p = goal({}, { kind: "count", targetCount: 10, unit: "pages" });
+    const cell = { date: "2026-10-20", minutes: 4, met: false, placeholder: false };
+    expect(goalHabitCell(cell, p).label).toBe("Tue 20 Oct · 4 pages");
   });
 });

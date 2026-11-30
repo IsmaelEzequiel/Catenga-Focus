@@ -18,7 +18,7 @@ const goal = (over: Partial<GoalProgress> = {}, g: Partial<GoalProgress["goal"]>
   currentStreak: 0,
   longestStreak: 0,
   end: null,
-  last14: [],
+  recent: [],
   ...over,
 });
 const block = (key: string, start: number, end: number, title: string, tags: string[] = []) => ({ key, start, end, title, tags, body: "" });

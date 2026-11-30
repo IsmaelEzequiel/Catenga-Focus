@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRightIcon } from "@heroicons/react/20/solid";
 import {
   dashboard,
+  goals,
   onIndexStatus,
   onSessionsChanged,
   onTimerChanged,
   type DashRange,
   type Dashboard,
+  type GoalProgress,
   type HistoryKind,
 } from "../api";
 import {
@@ -15,12 +17,12 @@ import {
   countsSessionsTwice,
   defaultOpenTag,
   fmtDuration,
-  habitCellLabel,
   heatBucket,
   heatLayout,
   isValidRange,
   RANGES,
 } from "../lib/dashboard";
+import { goalHabitCell, goalTitle, stripCells } from "../lib/goals";
 import { tagColorVar } from "../lib/tags";
 import { Banner } from "./ui/Banner";
 import { Button } from "./ui/Button";
@@ -45,14 +47,20 @@ interface Props {
   tagColors: Record<string, string>;
   onOpenDay: (date: string) => void;
   onOpenHistory: (by: HistoryKind, value: string) => void;
+  onOpenGoals: () => void;
 }
+
+/** Days in a habit row. */
+const HABIT_DAYS = 30;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Hours per title and tag, streaks and the habit tracker. */
-export function DashboardView({ tagColors, onOpenDay, onOpenHistory }: Props) {
+export function DashboardView({ tagColors, onOpenDay, onOpenHistory, onOpenGoals }: Props) {
   const [range, setRange] = useState<DashRange>(loadRange);
   const [data, setData] = useState<Dashboard | null>(null);
+  // Habits are the goals that have started (M18); null until loaded or when they fail to load.
+  const [habits, setHabits] = useState<GoalProgress[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [hover, setHover] = useState<string | null>(null);
@@ -92,6 +100,17 @@ export function DashboardView({ tagColors, onOpenDay, onOpenHistory }: Props) {
     );
   }, [range, tick]);
 
+  useEffect(() => {
+    let cancelled = false;
+    goals().then(
+      (list) => !cancelled && setHabits(list.filter((p) => p.status !== "upcoming")),
+      () => !cancelled && setHabits(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [tick]);
+
   const pick = (next: DashRange) => {
     setRange(next);
     try {
@@ -109,7 +128,7 @@ export function DashboardView({ tagColors, onOpenDay, onOpenHistory }: Props) {
   const empty =
     data !== null &&
     data.totals.minutes === 0 &&
-    data.habits.length === 0 &&
+    (habits ?? []).length === 0 &&
     !data.calendar.some((c) => c.done);
 
   return (
@@ -235,37 +254,43 @@ export function DashboardView({ tagColors, onOpenDay, onOpenHistory }: Props) {
                   </h3>
                 </div>
                 <div className="card__body">
-                {data.habits.length === 0 ? (
-                  <p className="dash__none">No habits yet — they appear after a few days of timers or notes.</p>
+                {habits === null || habits.length === 0 ? (
+                  <p className="dash__none">No habits yet. Add a goal on the Goals page.</p>
                 ) : (
                   <ul className="habits">
-                    {data.habits.map((h) => (
-                      <li key={h.key} className="habit">
-                        <button className="habit__name" onClick={() => onOpenHistory("title", h.label)} title={h.label}>
-                          {h.label}
-                        </button>
-                        <span className="habit__strip">
-                          {h.days.map((d) => (
-                            <button
-                              key={d.date}
-                              className={`habit__cell${d.date === data.to ? " habit__cell--today" : ""}`}
-                              data-state={d.minutes > 0 || (d.done && !d.note) ? "done" : d.note ? "note" : "none"}
-                              aria-label={`${h.label}, ${habitCellLabel(d)}`}
-                              title={habitCellLabel(d)}
-                              onClick={() => onOpenDay(d.date)}
-                            />
-                          ))}
-                        </span>
-                        <span className="habit__streak">
-                          <b>{h.currentStreak}</b> · best {h.longestStreak}
-                        </span>
-                      </li>
-                    ))}
+                    {habits.map((p) => {
+                      const name = goalTitle(p);
+                      return (
+                        <li key={p.goal.id} className="habit">
+                          <button className="habit__name" onClick={onOpenGoals} title={name}>
+                            {name}
+                          </button>
+                          <span className="habit__strip">
+                            {stripCells(p.recent, p.goal.start, data.to, HABIT_DAYS).map((c) => {
+                              const cell = goalHabitCell(c, p);
+                              return (
+                                <button
+                                  key={c.date}
+                                  className={`habit__cell${c.date === data.to ? " habit__cell--today" : ""}`}
+                                  data-state={cell.state}
+                                  aria-label={`${name}, ${cell.label}`}
+                                  title={cell.label}
+                                  onClick={() => onOpenDay(c.date)}
+                                />
+                              );
+                            })}
+                          </span>
+                          <span className="habit__streak">
+                            <b>{p.currentStreak}</b> · best {p.longestStreak}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
                 <p className="habit__key" aria-hidden="true">
-                  <i className="habit__cell" data-state="done" /> timer
-                  <i className="habit__cell" data-state="note" /> note only
+                  <i className="habit__cell" data-state="met" /> met
+                  <i className="habit__cell" data-state="partial" /> some progress
                   <i className="habit__cell" data-state="none" /> nothing
                 </p>
                 </div>

@@ -1,5 +1,6 @@
 //! Dashboard aggregation: pure functions over per-day facts read from the
-//! index (hours per title/tag, done days, streaks, habits). No SQL, no Tauri.
+//! index (hours per title/tag, done days, streaks). No SQL, no Tauri. Habits are
+//! goals (M18): the frontend reads them from the `goals` command.
 
 use jiff::ToSpan;
 use jiff::civil::Date;
@@ -7,12 +8,6 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-/// Rows shown in the habit tracker.
-const MAX_HABITS: usize = 12;
-/// A title is a habit when it was done within this many days...
-const HABIT_WINDOW_DAYS: i64 = 90;
-/// ...ranked by done days in this many days, which is also the strip length.
-const STRIP_DAYS: i64 = 30;
 /// The year heatmap: 53 weeks of 7 days.
 const CALENDAR_DAYS: i64 = 53 * 7;
 
@@ -88,25 +83,6 @@ pub struct TagTitle {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DayCell {
-    pub date: String,
-    pub minutes: i64,
-    pub done: bool,
-    pub note: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Habit {
-    pub label: String,
-    pub key: String,
-    pub current_streak: i64,
-    pub longest_streak: i64,
-    pub days: Vec<DayCell>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Totals {
     pub minutes: i64,
     pub sessions: i64,
@@ -133,7 +109,6 @@ pub struct Dashboard {
     pub titles: Vec<TitleStat>,
     pub tags: Vec<TagStat>,
     pub calendar: Vec<CalendarDay>,
-    pub habits: Vec<Habit>,
     pub indexing: bool,
 }
 
@@ -369,8 +344,6 @@ pub fn build(range: DashRange, today: Date, facts: &[DayFact], tag_facts: &[TagF
         })
         .collect();
 
-    let habits = habits(&titles.iter().map(|(k, a)| (*k, a)).collect(), today);
-
     Dashboard {
         range,
         from: from.map(|d| d.to_string()),
@@ -379,57 +352,8 @@ pub fn build(range: DashRange, today: Date, facts: &[DayFact], tag_facts: &[TagF
         titles: title_stats,
         tags: tag_stats,
         calendar,
-        habits,
         indexing: false,
     }
-}
-
-fn habits(titles: &HashMap<&str, &TitleAcc>, today: Date) -> Vec<Habit> {
-    let window_start = today - (HABIT_WINDOW_DAYS - 1).days();
-    let strip_start = today - (STRIP_DAYS - 1).days();
-    let mut ranked: Vec<(i64, i64, &str, &TitleAcc, BTreeSet<Date>)> = titles
-        .iter()
-        .filter_map(|(key, acc)| {
-            let done: BTreeSet<Date> = acc
-                .days
-                .iter()
-                .filter(|(_, (_, s, n))| *s > 0 || *n)
-                .map(|(d, _)| *d)
-                .collect();
-            let in_window = done.range(window_start..=today).count() as i64;
-            let in_strip = done.range(strip_start..=today).count() as i64;
-            (in_window > 0).then_some((in_strip, in_window, *key, *acc, done))
-        })
-        .collect();
-    ranked.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then_with(|| a.2.cmp(b.2)));
-    ranked
-        .into_iter()
-        .take(MAX_HABITS)
-        .map(|(_, _, key, acc, done)| {
-            let (current_streak, longest_streak) = streaks(&done, today);
-            let days = (0..STRIP_DAYS)
-                .rev()
-                .map(|back| {
-                    let date = today - back.days();
-                    let (minutes, sessions, note) =
-                        acc.days.get(&date).copied().unwrap_or_default();
-                    DayCell {
-                        date: date.to_string(),
-                        minutes,
-                        done: sessions > 0 || note,
-                        note,
-                    }
-                })
-                .collect();
-            Habit {
-                label: acc.label.clone(),
-                key: key.to_string(),
-                current_streak,
-                longest_streak,
-                days,
-            }
-        })
-        .collect()
 }
 
 /// Reads the per-day facts from the index and aggregates them.
@@ -648,7 +572,6 @@ mod tests {
         assert_eq!(d.titles.len(), 1);
         assert_eq!(d.totals.minutes, 30);
         assert_eq!(d.totals.active_days, 1);
-        assert!(d.habits.iter().all(|h| !h.key.is_empty()));
     }
 
     #[test]
@@ -929,89 +852,11 @@ mod tests {
     }
 
     #[test]
-    fn calendar_and_habits_ignore_the_range() {
+    fn calendar_ignores_the_range() {
         let facts = [sess("2026-09-01", "A", 5), sess("2026-10-21", "A", 5)];
         let week = dash(DashRange::Week, &facts, &[]);
         let all = dash(DashRange::All, &facts, &[]);
         assert_eq!(week.calendar, all.calendar);
-        assert_eq!(week.habits, all.habits);
-    }
-
-    // ---- habits ----
-
-    #[test]
-    fn habit_strip_is_30_days_oldest_first_with_note_flag() {
-        let facts = [
-            sess("2026-10-21", "A", 20),
-            note("2026-10-20", "A"),
-            sess("2026-10-19", "A", 10),
-            note("2026-10-19", "A"),
-        ];
-        let h = &dash(DashRange::All, &facts, &[]).habits[0];
-        assert_eq!(h.days.len(), 30);
-        assert_eq!(h.days[0].date, "2026-09-22");
-        assert_eq!(h.days[29].date, TODAY);
-        assert_eq!(
-            (h.days[29].minutes, h.days[29].done, h.days[29].note),
-            (20, true, false)
-        );
-        assert_eq!(
-            (h.days[28].minutes, h.days[28].done, h.days[28].note),
-            (0, true, true)
-        );
-        assert_eq!(
-            (h.days[27].minutes, h.days[27].done, h.days[27].note),
-            (10, true, true)
-        );
-        assert!(!h.days[26].done);
-        assert_eq!((h.current_streak, h.longest_streak), (3, 3));
-        assert_eq!(h.label, "A");
-    }
-
-    #[test]
-    fn habits_need_a_done_day_in_the_last_90_days() {
-        let facts = [
-            sess("2026-07-24", "edge", 5),  // 89 days back: inside
-            sess("2026-07-23", "stale", 5), // 90 days back: outside
-        ];
-        let keys: Vec<_> = dash(DashRange::All, &facts, &[])
-            .habits
-            .into_iter()
-            .map(|h| h.key)
-            .collect();
-        assert_eq!(keys, ["edge"]);
-    }
-
-    #[test]
-    fn habits_ordered_by_done_days_in_last_30_then_90() {
-        let mut facts = vec![
-            sess("2026-10-21", "once", 5),
-            // 3 done days in the strip
-            sess("2026-10-21", "often", 5),
-            sess("2026-10-20", "often", 5),
-            sess("2026-10-19", "often", 5),
-            // 1 in the strip, plus 2 older ones inside 90 days
-            sess("2026-10-21", "older", 5),
-            sess("2026-08-01", "older", 5),
-            sess("2026-08-02", "older", 5),
-        ];
-        facts.push(note("2026-10-21", "zzz"));
-        let keys: Vec<_> = dash(DashRange::All, &facts, &[])
-            .habits
-            .into_iter()
-            .map(|h| h.key)
-            .collect();
-        assert_eq!(keys, ["often", "older", "once", "zzz"]);
-    }
-
-    #[test]
-    fn habits_are_capped_at_12() {
-        let facts: Vec<_> = (0..20)
-            .map(|i| sess("2026-10-21", &format!("t{i:02}"), 5))
-            .collect();
-        let habits = dash(DashRange::All, &facts, &[]).habits;
-        assert_eq!(habits.len(), 12);
-        assert_eq!(habits[0].key, "t00");
     }
 
     #[test]
@@ -1027,7 +872,7 @@ mod tests {
                 longest_streak: 0
             }
         );
-        assert!(d.titles.is_empty() && d.tags.is_empty() && d.habits.is_empty());
+        assert!(d.titles.is_empty() && d.tags.is_empty());
         assert_eq!(d.calendar.len(), 371);
         assert!(!d.indexing);
     }
@@ -1045,7 +890,7 @@ mod tests {
         assert_eq!(v["totals"]["activeDays"], 1);
         assert_eq!(v["titles"][0]["doneDays"], 1);
         assert_eq!(v["titles"][0]["currentStreak"], 1);
-        assert_eq!(v["habits"][0]["longestStreak"], 1);
+        assert!(v.get("habits").is_none());
         assert_eq!(v["calendar"][370]["done"], true);
         let all = serde_json::to_value(dash(DashRange::All, &[], &[])).unwrap();
         assert!(all["from"].is_null());

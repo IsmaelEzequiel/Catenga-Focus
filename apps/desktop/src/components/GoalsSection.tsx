@@ -220,7 +220,7 @@ function GoalCard(props: {
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const extras = goalExtras(p);
-  const cells = stripCells(p.last14, p.goal.start, today);
+  const cells = stripCells(p.recent, p.goal.start, today);
   const playHint = active ? undefined : p.status === "upcoming" ? "This goal hasn't started yet" : "This goal has ended";
   const meta = [goalMetaLine(p, today), extras.project, extras.title, ...extras.tags.map((name) => `#${name}`)].filter(Boolean).join(" · ");
   const check = async (amount: number) => {

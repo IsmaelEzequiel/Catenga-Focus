@@ -817,6 +817,7 @@ function App() {
             tagColors={tagColors}
             onOpenDay={(d) => goTo(() => d)}
             onOpenHistory={openHistory}
+            onOpenGoals={openGoals}
           />
         ) : view.kind === "goals" ? (
           <GoalsView

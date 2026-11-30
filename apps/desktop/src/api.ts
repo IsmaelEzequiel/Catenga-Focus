@@ -321,20 +321,6 @@ export interface TagStat {
   titles: TagTitle[];
 }
 /** `done` = a finished session or a note that day. */
-export interface DayCell {
-  date: string;
-  minutes: number;
-  done: boolean;
-  note: boolean;
-}
-export interface Habit {
-  label: string;
-  key: string;
-  currentStreak: number;
-  longestStreak: number;
-  /** Last 30 days, oldest first. */
-  days: DayCell[];
-}
 export interface CalendarCell {
   date: string;
   minutes: number;
@@ -350,7 +336,6 @@ export interface Dashboard {
   tags: TagStat[];
   /** Last 53 weeks ending today, every day present, oldest first. */
   calendar: CalendarCell[];
-  habits: Habit[];
   indexing: boolean;
 }
 
@@ -477,8 +462,8 @@ export interface GoalProgress {
   longestStreak: number;
   /** Last day of the goal; null if it has no end. */
   end: string | null;
-  /** Oldest first. */
-  last14: GoalDay[];
+  /** The last 30 elapsed days, oldest first. */
+  recent: GoalDay[];
 }
 
 export const calendars = () => invoke<Calendar[]>("calendars");
