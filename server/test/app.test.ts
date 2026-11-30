@@ -84,7 +84,10 @@ describe("basics", () => {
   });
 
   it("serves the forms and a signed-out home", async () => {
-    expect(await (await fetch(`${base}/`)).text()).toContain('href="/login"');
+    const home = await (await fetch(`${base}/`)).text();
+    expect(home).toContain('href="/login"');
+    expect(home).toContain("Why it exists");
+    expect(home).toContain("/releases/latest");
     expect(await (await fetch(`${base}/register`)).text()).toContain('name="email"');
     expect(await (await fetch(`${base}/login`)).text()).toContain('name="email"');
   });
