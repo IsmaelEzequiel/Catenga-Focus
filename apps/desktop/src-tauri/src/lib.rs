@@ -241,6 +241,8 @@ pub fn run() {
             commands::search,
             commands::history,
             commands::dashboard,
+            commands::todos,
+            commands::todo_set_done,
             commands::goals,
             commands::goals_archived,
             commands::goal_create,

@@ -2,7 +2,28 @@
 //! stays the source of truth; this module only reads and flips the marker.
 
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+/// Which checkbox to tick: the block (by time range and title) and the
+/// checkbox's position in it, plus the text the page showed.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TodoRef {
+    pub date: String,
+    pub start: u16,
+    pub end: u16,
+    pub title: String,
+    pub pos: usize,
+    pub text: String,
+}
+
+/// `Stale`: the note no longer has that checkbox there; nothing was written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum TodoWrite {
+    Done,
+    Stale,
+}
 
 /// An indexed todo with the block it lives in (enough to open the block).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

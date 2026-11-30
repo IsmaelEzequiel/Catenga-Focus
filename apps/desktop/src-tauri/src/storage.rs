@@ -5,6 +5,7 @@ use crate::day_file::{self, Block, DayFile};
 use crate::mirror;
 use crate::notes_crypto;
 use crate::sessions::{self, Session, SessionBlock};
+use crate::todos::{self, TodoRef, TodoWrite};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -379,6 +380,45 @@ impl DayStore {
         } else {
             base_rev.to_string()
         })
+    }
+
+    /// Ticks (or unticks) a todo in the day file (same lock as `save`). The
+    /// returned `DayChanged` is for the caller to emit: the watcher echo is suppressed.
+    pub fn set_todo(
+        &self,
+        todo: &TodoRef,
+        done: bool,
+    ) -> Result<(TodoWrite, Option<DayChanged>), String> {
+        let mut state = self.state();
+        let date = todo.date.as_str();
+        let LoadedDay { mut blocks, rev } = read_day(&self.root, date)?;
+        let Some(block) = blocks
+            .iter_mut()
+            .find(|b| b.start == todo.start && b.end == todo.end && b.title == todo.title)
+        else {
+            return Ok((TodoWrite::Stale, None));
+        };
+        let Some(body) = todos::set_done(&block.body, todo.pos, &todo.text, done) else {
+            return Ok((TodoWrite::Stale, None));
+        };
+        if body == block.body {
+            return Ok((TodoWrite::Done, None));
+        }
+        block.body = body;
+        match save_day(&self.root, date, &blocks, &rev)? {
+            SaveOutcome::Saved { rev } => {
+                state.aliases.remove(date);
+                state.known.insert(date.to_string(), rev.clone());
+                Ok((
+                    TodoWrite::Done,
+                    Some(DayChanged {
+                        date: date.to_string(),
+                        rev,
+                    }),
+                ))
+            }
+            SaveOutcome::Conflict { .. } => Ok((TodoWrite::Stale, None)),
+        }
     }
 
     /// Brings the day file's mirror lines in line with the sidecar (same lock as
@@ -1414,6 +1454,101 @@ mod tests {
         assert_eq!(
             s.replace_synced(DATE, None, None).unwrap(),
             Replaced::Done(None)
+        );
+    }
+
+    // ---- todos (M18) ----
+
+    use crate::todos::{TodoRef, TodoWrite};
+
+    fn todo_ref(title: &str, pos: usize, text: &str) -> TodoRef {
+        TodoRef {
+            date: DATE.into(),
+            start: 540,
+            end: 600,
+            title: title.into(),
+            pos,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn set_todo_ticks_the_line_and_changes_rev() {
+        let tmp = TempDir::new();
+        let s = store(&tmp);
+        write_external(&s, "## 09:00–10:00 · A\n- [ ] x\n");
+        let (write, changed) = s.set_todo(&todo_ref("A", 0, "x"), true).unwrap();
+        assert_eq!(write, TodoWrite::Done);
+        let text = fs::read_to_string(day_file_path(&s)).unwrap();
+        assert_eq!(text, "## 09:00–10:00 · A\n- [x] x\n");
+        assert_eq!(changed.unwrap().rev, rev_of(text.as_bytes()));
+        // Our own write is not reported again by the watcher.
+        assert_eq!(s.check_external(&day_file_path(&s)), None);
+        // Ticking again changes nothing.
+        assert_eq!(
+            s.set_todo(&todo_ref("A", 0, "x"), true).unwrap(),
+            (TodoWrite::Done, None)
+        );
+    }
+
+    #[test]
+    fn set_todo_stale_when_text_or_block_changed() {
+        let tmp = TempDir::new();
+        let s = store(&tmp);
+        let original = "## 09:00–10:00 · A\n- [ ] x\n";
+        write_external(&s, original);
+        assert_eq!(
+            s.set_todo(&todo_ref("A", 0, "y"), true).unwrap(),
+            (TodoWrite::Stale, None)
+        );
+        assert_eq!(
+            s.set_todo(&todo_ref("B", 0, "x"), true).unwrap(),
+            (TodoWrite::Stale, None)
+        );
+        assert_eq!(fs::read_to_string(day_file_path(&s)).unwrap(), original);
+    }
+
+    #[test]
+    fn set_todo_keeps_crlf() {
+        let tmp = TempDir::new();
+        let s = store(&tmp);
+        write_external(&s, "intro\r\n## 09:00–10:00 · A\r\n- [ ] x\r\nmore\r\n");
+        s.set_todo(&todo_ref("A", 0, "x"), true).unwrap();
+        assert_eq!(
+            fs::read_to_string(day_file_path(&s)).unwrap(),
+            "intro\r\n## 09:00–10:00 · A\r\n- [x] x\r\nmore\r\n"
+        );
+    }
+
+    #[test]
+    fn set_todo_keeps_mirror_lines() {
+        let tmp = TempDir::new();
+        let s = store(&tmp);
+        add_session(s.root(), done_session(S0, S1, "09:00", "10:00", "A"));
+        write_external(&s, &format!("## 09:00–10:00 · A\n- [ ] x\n\n{MIRROR_A}\n"));
+        s.set_todo(&todo_ref("A", 0, "x"), true).unwrap();
+        assert_eq!(
+            fs::read_to_string(day_file_path(&s)).unwrap(),
+            format!("## 09:00–10:00 · A\n- [x] x\n\n{MIRROR_A}\n")
+        );
+    }
+
+    #[test]
+    fn set_todo_with_stale_base_rev_in_frontend_does_not_lose_text() {
+        let tmp = TempDir::new();
+        let s = store(&tmp);
+        write_external(&s, "## 09:00–10:00 · A\n- [ ] x\n");
+        let before = s.load(DATE).unwrap();
+        s.set_todo(&todo_ref("A", 0, "x"), true).unwrap();
+        let typed = [blk(540, 600, "A", "- [ ] x\nmore typing\n")];
+        assert!(matches!(
+            s.save(DATE, &typed, &before.rev).unwrap(),
+            SaveOutcome::Conflict { .. }
+        ));
+        assert!(
+            fs::read_to_string(day_file_path(&s))
+                .unwrap()
+                .contains("- [x] x")
         );
     }
 }

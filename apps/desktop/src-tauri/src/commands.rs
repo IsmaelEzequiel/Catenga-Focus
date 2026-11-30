@@ -9,6 +9,7 @@ use crate::loopback;
 use crate::search::{HistoryKind, HistoryResult, SearchResponse};
 use crate::storage::{DayStore, LoadedDay, SaveOutcome};
 use crate::tags::Tag;
+use crate::todos::{TodoItem, TodoRef, TodoWrite};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -101,6 +102,39 @@ pub async fn history(
     tauri::async_runtime::spawn_blocking(move || index.history(kind, &value))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Open todos from every note (M18).
+#[tauri::command]
+pub async fn todos(index: State<'_, IndexHandle>) -> Result<Vec<TodoItem>, String> {
+    let index = index.get()?;
+    tauri::async_runtime::spawn_blocking(move || index.todos())
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Ticks or unticks a todo in its day file; the index and any open notes panel follow.
+#[tauri::command]
+pub fn todo_set_done(
+    app: AppHandle,
+    store: State<Arc<DayStore>>,
+    index: State<IndexHandle>,
+    todo: TodoRef,
+    done: bool,
+) -> Result<TodoWrite, String> {
+    let (write, changed) = store.set_todo(&todo, done)?;
+    if let Some(changed) = changed {
+        // A write never fails because of the index; the list just lags until the next sync.
+        if let Ok(index) = &index.0
+            && let Err(e) = index.reindex_day(&changed.date)
+        {
+            eprintln!("indexing {}: {e}", changed.date);
+        }
+        if let Err(e) = app.emit("day-changed", changed) {
+            eprintln!("emitting day-changed: {e}");
+        }
+    }
+    Ok(write)
 }
 
 #[tauri::command]
