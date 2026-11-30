@@ -6,6 +6,7 @@ import {
   ChevronRightIcon,
   Cog6ToothIcon,
   FlagIcon,
+  ListBulletIcon,
   MagnifyingGlassIcon,
   PlayIcon,
   PlusIcon,
@@ -20,12 +21,13 @@ import "../app.css";
 const IS_MAC = navigator.userAgent.includes("Mac");
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
-export type Page = "day" | "recap" | "goals" | "dashboard";
+export type Page = "day" | "recap" | "goals" | "todos" | "dashboard";
 
 const PAGES = [
   { id: "day", label: "Day", Icon: CalendarIcon, hint: "" },
   { id: "recap", label: "Done", Icon: CheckCircleIcon, hint: "What got done on this day" },
   { id: "goals", label: "Goals", Icon: FlagIcon, hint: `Goals (${MOD}G)` },
+  { id: "todos", label: "Todos", Icon: ListBulletIcon, hint: "Follow-ups from your notes" },
   { id: "dashboard", label: "Dashboard", Icon: ChartBarIcon, hint: `Dashboard (${MOD}D)` },
 ] as const;
 

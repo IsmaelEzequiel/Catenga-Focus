@@ -32,7 +32,7 @@ export function isGoalsShortcut(e: KeyLike, isMac: boolean): boolean {
   return isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
 }
 
-export type ShortcutView = "day" | "history" | "dashboard" | "goals" | "recap";
+export type ShortcutView = "day" | "history" | "dashboard" | "goals" | "todos" | "recap";
 
 export interface KeyContext {
   /** Focus is in an input, textarea, select or contenteditable. */

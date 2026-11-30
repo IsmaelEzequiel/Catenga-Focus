@@ -1,0 +1,122 @@
+.todos {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.todos__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-6);
+}
+
+.todos__col {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.todos__title {
+  margin: 0;
+  font: 600 var(--text-2xl) / 1.2 var(--font-display);
+  color: var(--color-ink);
+}
+
+.todos__empty {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.todos__day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.todos__date {
+  margin: 0;
+  font: 500 var(--text-xs) var(--font-body);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.todos__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.todos__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-lg);
+  padding: var(--space-1) var(--space-3);
+}
+
+.todos__item + .todos__item {
+  border-top: 1px solid var(--color-line-faint);
+}
+
+.todos__check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-sun-ink);
+  cursor: pointer;
+}
+
+.todos__check:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.todos__text {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 400 var(--text-md) var(--font-body);
+  color: var(--color-ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.todos__text:hover {
+  text-decoration: underline;
+}
+
+.todos__text:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+.todos__item--done .todos__text {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+}
+
+.todos__block {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}

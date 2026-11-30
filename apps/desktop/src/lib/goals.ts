@@ -1,6 +1,6 @@
 /** Pure helpers for goals (see `docs/plans/M8-goals.md` §1.4 and `docs/plans/M8b-projects.md` §1.4-§1.5). */
 import type { BlockRef, Goal, GoalDay, GoalDraft, GoalKind, GoalProgress, TimerStatus } from "../api";
-import { fmtDuration } from "./dashboard";
+import { fmtDayShort, fmtDuration } from "./dashboard";
 import { cleanTagNames } from "./tags";
 import { addDays } from "./time";
 
@@ -171,10 +171,10 @@ export function applyLive(p: GoalProgress, live: number, today: string): GoalPro
   const todayMinutes = p.todayMinutes + live;
   const newlyMet = p.todayMinutes < target && todayMinutes >= target;
   const newlyDone = p.todayMinutes <= 0;
-  const hasToday = p.last14.some((d) => d.date === today);
-  const last14: GoalDay[] = hasToday
-    ? p.last14.map((d) => (d.date === today ? { ...d, minutes: d.minutes + live, met: d.minutes + live >= target } : d))
-    : [...p.last14, { date: today, minutes: live, met: live >= target }];
+  const hasToday = p.recent.some((d) => d.date === today);
+  const recent: GoalDay[] = hasToday
+    ? p.recent.map((d) => (d.date === today ? { ...d, minutes: d.minutes + live, met: d.minutes + live >= target } : d))
+    : [...p.recent, { date: today, minutes: live, met: live >= target }];
   const currentStreak = newlyDone ? p.currentStreak + 1 : p.currentStreak;
   return {
     ...p,
@@ -185,7 +185,7 @@ export function applyLive(p: GoalProgress, live: number, today: string): GoalPro
     score: p.score - dayScore(p.todayMinutes, target) + dayScore(todayMinutes, target),
     currentStreak,
     longestStreak: Math.max(p.longestStreak, currentStreak),
-    last14,
+    recent,
   };
 }
 
@@ -266,14 +266,23 @@ export interface StripCell {
 
 export const STRIP_DAYS = 14;
 
-/** Exactly 14 cells, oldest first, the last one `today`; days the backend did not report count as empty. */
-export function stripCells(last14: GoalDay[], start: string, today: string): StripCell[] {
-  const byDate = new Map(last14.map((d) => [d.date, d]));
-  return Array.from({ length: STRIP_DAYS }, (_, i) => {
-    const date = addDays(today, i - (STRIP_DAYS - 1));
+/** `days` cells (14 by default), oldest first, the last one `today`; days the backend did not report count as empty. */
+export function stripCells(recent: GoalDay[], start: string, today: string, days = STRIP_DAYS): StripCell[] {
+  const byDate = new Map(recent.map((d) => [d.date, d]));
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDays(today, i - (days - 1));
     const d = byDate.get(date);
     return { date, minutes: d?.minutes ?? 0, met: d?.met ?? false, placeholder: date < start };
   });
+}
+
+/** A dashboard habit cell for a goal: met, some progress, nothing, or before the goal started. */
+export function goalHabitCell(c: StripCell, p: GoalProgress): { state: "met" | "partial" | "none" | "before"; label: string } {
+  const when = fmtDayShort(c.date);
+  if (c.placeholder) return { state: "before", label: `${when} · before the goal started` };
+  if (c.minutes <= 0) return { state: "none", label: `${when} · nothing` };
+  const amount = fmtGoalAmount(p.goal, c.minutes);
+  return c.met ? { state: "met", label: `${when} · ${amount} · met` } : { state: "partial", label: `${when} · ${amount}` };
 }
 
 export interface Kpi {

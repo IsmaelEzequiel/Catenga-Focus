@@ -27,6 +27,7 @@ mod tags;
 mod timer;
 mod timer_commands;
 mod timer_service;
+mod todos;
 mod tray;
 mod tray_model;
 mod watcher;
@@ -240,6 +241,8 @@ pub fn run() {
             commands::search,
             commands::history,
             commands::dashboard,
+            commands::todos,
+            commands::todo_set_done,
             commands::goals,
             commands::goals_archived,
             commands::goal_create,
