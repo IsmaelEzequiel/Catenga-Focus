@@ -15,6 +15,11 @@ describe("loadConfig", () => {
     expect(loadConfig({ CONTACT_EMAIL: " hi@example.com " }).contactEmail).toBe("hi@example.com");
   });
 
+  it("reads the optional GOOGLE_SITE_VERIFICATION", () => {
+    expect(loadConfig({}).googleSiteVerification).toBeNull();
+    expect(loadConfig({ GOOGLE_SITE_VERIFICATION: "abc" }).googleSiteVerification).toBe("abc");
+  });
+
   it("uses PORT and BASE_URL (trailing slash removed)", () => {
     const c = loadConfig({ PORT: "3000", BASE_URL: "https://x.example/" });
     expect(c).toMatchObject({ port: 3000, baseUrl: "https://x.example" });

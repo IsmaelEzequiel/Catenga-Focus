@@ -6,6 +6,7 @@ import type { BlobStore } from "../src/blobs.js";
 import { codeChallengeFor } from "../src/auth.js";
 import { applySchema, sqliteDb, type Db } from "../src/db.js";
 import type { Mailer } from "../src/mail.js";
+import { homePage } from "../src/pages.js";
 
 type Sent = { to: string; name: string; link: string };
 
@@ -99,6 +100,8 @@ describe("basics", () => {
     const home = await (await fetch(`${base}/`)).text();
     expect(home).toContain('href="/privacy"');
     expect(home).toContain('href="/terms"');
+    expect(home).not.toContain("google-site-verification");
+    expect(homePage(null, "tok")).toContain('<meta name="google-site-verification" content="tok">');
   });
 });
 

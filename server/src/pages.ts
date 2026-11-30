@@ -32,7 +32,7 @@ const STYLE = `
   footer a{color:#5B6459}
 `;
 
-export function layout(title: string, content: string, wide = false): string {
+export function layout(title: string, content: string, wide = false, head = ""): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -41,7 +41,7 @@ export function layout(title: string, content: string, wide = false): string {
 <title>${escapeHtml(title)} · Catenga Focus</title>
 <link rel="icon" href="${FAVICON}">
 <style>${STYLE}</style>
-</head>
+${head}</head>
 <body>
 <main${wide ? ' class="wide"' : ""}>
 <p class="brand">${MARK}<span><b>Catenga</b> Focus</span></p>
@@ -66,7 +66,7 @@ const hiddenAppParams = (app: AppParams): string =>
 const appQuery = (app: AppParams): string =>
   app ? `?app_port=${app.appPort}&amp;code_challenge=${escapeHtml(app.codeChallenge)}` : "";
 
-export const homePage = (user: { name: string; email: string } | null): string =>
+export const homePage = (user: { name: string; email: string } | null, siteVerification: string | null = null): string =>
   layout(
     "Home",
     user
@@ -76,6 +76,9 @@ export const homePage = (user: { name: string; email: string } | null): string =
 <p>Catenga Focus is a desktop time-blocking app: plan in your calendar, then write notes and time your work for each block.</p>
 <p><a href="/login">Sign in</a> or <a href="/register">create an account</a>.</p>
 <p class="muted">An account is optional: Catenga Focus works fully without one.</p>`,
+    false,
+    // Google Search Console ownership check (lets Google Cloud accept this site as the app's home page).
+    siteVerification ? `<meta name="google-site-verification" content="${escapeHtml(siteVerification)}">\n` : "",
   );
 
 export const registerPage = (

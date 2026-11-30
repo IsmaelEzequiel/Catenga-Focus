@@ -11,6 +11,8 @@ export type Config = {
   notesDisabled: string | null;
   /** Contact address on the privacy and terms pages (optional). */
   contactEmail: string | null;
+  /** Google Search Console token for the home page meta tag (optional). */
+  googleSiteVerification: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -65,5 +67,7 @@ export function loadConfig(env: Env): Config {
 
   const contactEmail = env.CONTACT_EMAIL?.trim() || null;
 
-  return { port, baseUrl, d1, resend, r2, notesKek, notesDisabled, contactEmail };
+  const googleSiteVerification = env.GOOGLE_SITE_VERIFICATION?.trim() || null;
+
+  return { port, baseUrl, d1, resend, r2, notesKek, notesDisabled, contactEmail, googleSiteVerification };
 }

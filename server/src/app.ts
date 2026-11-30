@@ -45,6 +45,8 @@ export type AppDeps = {
   notesKek?: Buffer;
   /** Shown on the privacy and terms pages; without it they point to the download page. */
   contactEmail?: string | null;
+  /** Google Search Console verification token, rendered as a meta tag on the home page. */
+  googleSiteVerification?: string | null;
   now?: () => number;
 };
 
@@ -83,7 +85,7 @@ const bearer = (req: Request): string | null => {
   return m?.[1] ?? null;
 };
 
-export function createApp({ db, mailer, baseUrl, blobs, notesKek, contactEmail = null, now = Date.now }: AppDeps): express.Express {
+export function createApp({ db, mailer, baseUrl, blobs, notesKek, contactEmail = null, googleSiteVerification = null, now = Date.now }: AppDeps): express.Express {
   const app = express();
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
@@ -154,7 +156,7 @@ export function createApp({ db, mailer, baseUrl, blobs, notesKek, contactEmail =
 
   app.get("/", async (req, res) => {
     const session = cookieValue(req, COOKIE);
-    html(res, 200, homePage(session ? await getSessionUser(db, session, now()) : null));
+    html(res, 200, homePage(session ? await getSessionUser(db, session, now()) : null, googleSiteVerification));
   });
 
   app.get("/privacy", (_req, res) => {

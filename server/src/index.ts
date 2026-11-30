@@ -44,6 +44,13 @@ if (config.notesDisabled) {
 }
 
 await applySchema(db);
-createApp({ db, mailer, baseUrl: config.baseUrl, contactEmail: config.contactEmail, ...notes }).listen(config.port, () => {
+createApp({
+  db,
+  mailer,
+  baseUrl: config.baseUrl,
+  contactEmail: config.contactEmail,
+  googleSiteVerification: config.googleSiteVerification,
+  ...notes,
+}).listen(config.port, () => {
   console.log(`catenga server listening on :${config.port}`);
 });
