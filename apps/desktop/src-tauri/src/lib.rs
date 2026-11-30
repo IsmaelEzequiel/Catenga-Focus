@@ -27,6 +27,7 @@ mod tags;
 mod timer;
 mod timer_commands;
 mod timer_service;
+mod todos;
 mod tray;
 mod tray_model;
 mod watcher;
