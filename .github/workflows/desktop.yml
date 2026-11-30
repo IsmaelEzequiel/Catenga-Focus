@@ -1,14 +1,28 @@
 name: Desktop
 
-# Builds installers for macOS, Windows and Linux on every push to main and PR.
-# Pushing a tag like v0.1.0 also creates a draft GitHub Release with the installers.
+# Builds installers only when started by hand (Actions → Desktop → Run workflow), for the
+# platforms ticked there. Run it on a v* tag ("Use workflow from" → the tag) to also create
+# a draft GitHub Release with the installers.
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      macos-arm64:
+        description: macOS (Apple Silicon)
+        type: boolean
+        default: true
+      macos-x64:
+        description: macOS (Intel)
+        type: boolean
+        default: false
+      windows:
+        description: Windows
+        type: boolean
+        default: false
+      linux:
+        description: Linux
+        type: boolean
+        default: false
 
 concurrency:
   group: desktop-${{ github.ref }}
@@ -18,23 +32,35 @@ permissions:
   contents: write
 
 jobs:
+  # Turns the ticked boxes into the build matrix.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          PICKED: ${{ toJSON(inputs) }}
+        run: |
+          all='[
+            {"id":"macos-arm64","platform":"macos-latest","args":"--target aarch64-apple-darwin","rust-targets":"aarch64-apple-darwin"},
+            {"id":"macos-x64","platform":"macos-latest","args":"--target x86_64-apple-darwin","rust-targets":"x86_64-apple-darwin"},
+            {"id":"linux","platform":"ubuntu-22.04","args":"","rust-targets":""},
+            {"id":"windows","platform":"windows-latest","args":"","rust-targets":""}
+          ]'
+          matrix=$(jq -c --argjson picked "$PICKED" '[.[] | select($picked[.id] == true)]' <<<"$all")
+          if [ "$matrix" = "[]" ]; then
+            echo "::error::Tick at least one platform."
+            exit 1
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: macos-latest
-            args: --target aarch64-apple-darwin
-            rust-targets: aarch64-apple-darwin
-          - platform: macos-latest
-            args: --target x86_64-apple-darwin
-            rust-targets: x86_64-apple-darwin
-          - platform: ubuntu-22.04
-            args: ""
-            rust-targets: ""
-          - platform: windows-latest
-            args: ""
-            rust-targets: ""
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7

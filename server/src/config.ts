@@ -9,6 +9,8 @@ export type Config = {
   notesKek: Buffer | null;
   /** Why notes sync is off (names variables, never values); null when it is available. Production only. */
   notesDisabled: string | null;
+  /** Contact address on the privacy and terms pages (optional). */
+  contactEmail: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -61,5 +63,7 @@ export function loadConfig(env: Env): Config {
   ];
   const notesDisabled = production && missing.length ? `missing ${missing.join(", ")}` : null;
 
-  return { port, baseUrl, d1, resend, r2, notesKek, notesDisabled };
+  const contactEmail = env.CONTACT_EMAIL?.trim() || null;
+
+  return { port, baseUrl, d1, resend, r2, notesKek, notesDisabled, contactEmail };
 }
