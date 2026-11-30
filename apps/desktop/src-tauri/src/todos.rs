@@ -1,6 +1,49 @@
 //! Todos (M18): checkbox lines (`- [ ] text`) inside block notes. The day file
 //! stays the source of truth; this module only reads and flips the marker.
 
+use rusqlite::Connection;
+use serde::Serialize;
+
+/// An indexed todo with the block it lives in (enough to open the block).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TodoItem {
+    pub date: String,
+    pub ord: i64,
+    pub start: i64,
+    pub end: i64,
+    pub title: String,
+    pub tags: Vec<String>,
+    pub pos: i64,
+    pub text: String,
+    pub done: bool,
+}
+
+/// Open todos, newest day first, then in block and line order.
+pub fn open(conn: &Connection) -> rusqlite::Result<Vec<TodoItem>> {
+    let mut stmt = conn.prepare(
+        "SELECT b.date, b.ord, b.start, b.\"end\", b.title, b.tags, t.pos, t.text, t.done
+         FROM todos t JOIN blocks b ON b.id = t.block_id
+         WHERE t.done = 0
+         ORDER BY b.date DESC, b.start, b.ord, t.pos",
+    )?;
+    stmt.query_map([], |r| {
+        let tags: String = r.get(5)?;
+        Ok(TodoItem {
+            date: r.get(0)?,
+            ord: r.get(1)?,
+            start: r.get(2)?,
+            end: r.get(3)?,
+            title: r.get(4)?,
+            tags: tags.split_whitespace().map(str::to_string).collect(),
+            pos: r.get(6)?,
+            text: r.get(7)?,
+            done: r.get(8)?,
+        })
+    })?
+    .collect()
+}
+
 /// A checkbox line of a block body; `pos` is its index among the body's checkboxes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TodoLine {

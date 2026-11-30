@@ -19,7 +19,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, UNIX_EPOCH};
 
 /// Bump when the schema changes; a mismatch resets the database (it is only a cache).
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,6 +94,9 @@ CREATE TABLE session_tags(session_id INTEGER NOT NULL REFERENCES sessions(id) ON
 CREATE INDEX sessions_date ON sessions(date);
 CREATE INDEX sessions_title_norm ON sessions(title_norm);
 CREATE INDEX session_tags_norm ON session_tags(tag_norm);
+CREATE TABLE todos(block_id INTEGER NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+                   pos INTEGER NOT NULL, text TEXT NOT NULL, done INTEGER NOT NULL);
+CREATE INDEX todos_done ON todos(done);
 ";
 
 const BUSY_TIMEOUT: Duration = Duration::from_millis(3000);
@@ -217,6 +220,10 @@ fn delete_day(tx: &Transaction, date: &str) -> rusqlite::Result<()> {
         "DELETE FROM blocks_fts WHERE rowid IN (SELECT id FROM blocks WHERE date = ?1)",
         [date],
     )?;
+    tx.execute(
+        "DELETE FROM todos WHERE block_id IN (SELECT id FROM blocks WHERE date = ?1)",
+        [date],
+    )?;
     tx.execute("DELETE FROM blocks WHERE date = ?1", [date])?;
     tx.execute("DELETE FROM files WHERE date = ?1", [date])?;
     Ok(())
@@ -261,6 +268,12 @@ fn insert_day(
                 "INSERT INTO block_tags(block_id, tag, tag_norm) VALUES (?1, ?2, ?3)",
             )?
             .execute(params![id, tag, norm_tag(tag)])?;
+        }
+        for todo in crate::todos::parse(&body) {
+            tx.prepare_cached(
+                "INSERT INTO todos(block_id, pos, text, done) VALUES (?1, ?2, ?3, ?4)",
+            )?
+            .execute(params![id, todo.pos as i64, todo.text, todo.done])?;
         }
     }
     Ok(())
@@ -544,6 +557,11 @@ impl Index {
         today: jiff::civil::Date,
     ) -> Result<Vec<crate::goals::GoalProgress>, String> {
         self.read(|conn| crate::goals::load(conn, goals, today))
+    }
+
+    /// Open todos from every note, newest day first.
+    pub fn todos(&self) -> Result<Vec<crate::todos::TodoItem>, String> {
+        self.read(crate::todos::open)
     }
 
     /// Every tag seen in blocks and sessions, once per normalised name (first spelling).
@@ -918,6 +936,42 @@ mod tests {
     use super::*;
     use std::fs;
 
+    #[test]
+    fn todos_are_indexed_and_listed_open_only_newest_day_first() {
+        let env = Env::new();
+        env.write("2026-11-29", "## 09:00–10:00 · A\n\n- [ ] one\n- [x] two\n");
+        env.write("2026-11-30", "## 08:00–09:00 · B #t\n\n- [ ] three\n");
+        let idx = env.open();
+        idx.sync_all();
+        let todos = idx.todos().unwrap();
+        let texts: Vec<&str> = todos.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(texts, ["three", "one"]);
+        assert_eq!(todos[0].tags, ["t"]);
+        assert_eq!((todos[0].start, todos[0].end, todos[0].pos), (480, 540, 0));
+        assert_eq!(
+            (
+                todos[1].date.as_str(),
+                todos[1].title.as_str(),
+                todos[1].ord
+            ),
+            ("2026-11-29", "A", 0)
+        );
+        assert!(!todos[1].done);
+    }
+
+    #[test]
+    fn reindex_day_replaces_todos() {
+        let env = Env::new();
+        env.write("2026-11-29", "## 09:00–10:00 · A\n\n- [ ] one\n");
+        env.write("2026-11-30", "## 08:00–09:00 · B\n\n- [ ] three\n");
+        let idx = env.open();
+        idx.sync_all();
+        env.write("2026-11-30", "## 08:00–09:00 · B\n\nno more\n");
+        idx.reindex_day("2026-11-30").unwrap();
+        let texts: Vec<String> = idx.todos().unwrap().into_iter().map(|t| t.text).collect();
+        assert_eq!(texts, ["one"]);
+    }
+
     fn user_version(db: &Path) -> i64 {
         let c = Connection::open(db).unwrap();
         c.pragma_query_value(None, "user_version", |r| r.get(0))
@@ -1013,7 +1067,7 @@ mod tests {
         }
         let idx = env.open();
         assert_eq!(user_version(&env.db), SCHEMA_VERSION);
-        assert_eq!(SCHEMA_VERSION, 6);
+        assert_eq!(SCHEMA_VERSION, 7);
         assert_eq!(idx.calendar_day("2026-10-21").unwrap(), None);
     }
 
