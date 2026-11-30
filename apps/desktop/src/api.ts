@@ -356,6 +356,28 @@ export interface Dashboard {
 
 export const dashboard = (range: DashRange) => invoke<Dashboard>("dashboard", { range });
 
+/** A `- [ ] text` line in a block's note (M18). `pos`: its index among the block's checkboxes. */
+export interface TodoItem {
+  date: string;
+  ord: number;
+  start: number;
+  end: number;
+  title: string;
+  tags: string[];
+  pos: number;
+  text: string;
+  done: boolean;
+}
+
+/** Open todos from every note, newest day first. */
+export const todos = () => invoke<TodoItem[]>("todos");
+/** `stale`: the note changed and no longer has that checkbox there; nothing was written. */
+export const todoSetDone = (t: TodoItem, done: boolean) =>
+  invoke<{ status: "done" | "stale" }>("todo_set_done", {
+    todo: { date: t.date, start: t.start, end: t.end, title: t.title, pos: t.pos, text: t.text },
+    done,
+  });
+
 /** A Google calendar: it only decides what shows on the timeline. */
 export interface Calendar {
   id: number;

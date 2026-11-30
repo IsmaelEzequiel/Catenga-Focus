@@ -6,6 +6,7 @@ import { DashboardView } from "./components/DashboardView";
 import { DayView } from "./components/DayView";
 import { FocusScreen } from "./components/FocusScreen";
 import { Header, type Page } from "./components/Header";
+import { TodosView } from "./components/TodosView";
 import { GoalsView } from "./components/GoalsView";
 import { HistoryView } from "./components/HistoryView";
 import { NotesPanel } from "./components/NotesPanel";
@@ -50,7 +51,7 @@ const IS_MAC = navigator.userAgent.includes("Mac");
 /** `ghost`: a calendar event with no block; there is nothing to select, only to reveal. */
 type Pending = BlockTarget & { date: string; ghost?: boolean };
 
-type View = { kind: "day" } | { kind: "history"; by: HistoryKind; value: string } | { kind: "dashboard" } | { kind: "goals" } | { kind: "recap" };
+type View = { kind: "day" } | { kind: "history"; by: HistoryKind; value: string } | { kind: "dashboard" } | { kind: "goals" } | { kind: "todos" } | { kind: "recap" };
 const DAY_VIEW: View = { kind: "day" };
 
 function App() {
@@ -210,7 +211,7 @@ function App() {
   }, []);
 
   /** Like history: the notes panel unmounts, so everything typed must be on disk first. */
-  const openPage = useCallback(async (page: "dashboard" | "goals" | "recap") => {
+  const openPage = useCallback(async (page: "dashboard" | "goals" | "todos" | "recap") => {
     const refuse = () => {
       const blocker = dayRef.current.leaveBlocker();
       if (blocker) setNotice(blocker);
@@ -829,6 +830,8 @@ function App() {
             nowMs={timer.nowMs}
             onPlay={playGoal}
           />
+        ) : view.kind === "todos" ? (
+          <TodosView onOpenBlock={(t) => void openBlock({ date: t.date, start: t.start, end: t.end, title: t.title, ord: t.ord })} />
         ) : view.kind === "recap" ? (
           <RecapView
             date={date}
