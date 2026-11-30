@@ -28,6 +28,9 @@ const STYLE = `
   .muted{color:#5B6459;font-size:.875rem}
   .card h2{font-size:1rem;margin:1.5rem 0 .5rem}
   .card ul{padding-left:1.25rem}
+  .home__lead{font-size:1.125rem;margin:0 0 1rem}
+  .home__actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1.5rem 0 0}
+  .home__cta{font-weight:600;background:#E9A23B;color:#1E2B22;border-radius:8px;padding:.6rem 1.1rem;text-decoration:none}
   footer{margin-top:1rem;text-align:center}
   footer a{color:#5B6459}
 `;
@@ -66,17 +69,37 @@ const hiddenAppParams = (app: AppParams): string =>
 const appQuery = (app: AppParams): string =>
   app ? `?app_port=${app.appPort}&amp;code_challenge=${escapeHtml(app.codeChallenge)}` : "";
 
+const DOWNLOAD_URL = "https://github.com/IsmaelEzequiel/Catenga-Focus/releases/latest";
+
+/** Signed-out home: what the app is and why it exists. */
+const LANDING = `<h1>Plan in your calendar. Do the work here.</h1>
+<p class="home__lead">Catenga Focus is a desktop time-blocking app for macOS, Windows and Linux. Your calendar says when to work on something; Catenga Focus is where you do it and keep a record of what you did.</p>
+
+<h2>Why it exists</h2>
+<p>A calendar shows the plan, not what happened. Notes written in planning apps tend to stay tied to a single moment and are hard to find later. Catenga Focus keeps both: every time block gets a note and a timer, and every note stays yours, searchable and easy to find months later.</p>
+
+<h2>How it works</h2>
+<ul>
+<li>Open the block you are working on, from your day or from your calendar.</li>
+<li>Write what you did; the note saves itself as you type.</li>
+<li>Run a timer, free-running or Pomodoro, and stop it when you are done.</li>
+<li>Look back at any day, search all your notes, or read every note for the same block or tag.</li>
+<li>Track hours, streaks and daily goals on a simple dashboard.</li>
+</ul>
+
+<h2>Your data stays yours</h2>
+<p>Notes are plain markdown files in a folder on your computer, so you can open them with any editor. The app works offline and without an account. An account is optional and only adds sync between your computers, with notes encrypted before they leave your device. Connecting Google Calendar is optional too, and your calendar data never passes through our servers.</p>
+
+<p class="home__actions"><a class="home__cta" href="${DOWNLOAD_URL}">Download the app</a> <a href="/login">Sign in</a> <a href="/register">Create an account</a></p>`;
+
 export const homePage = (user: { name: string; email: string } | null, siteVerification: string | null = null): string =>
   layout(
     "Home",
     user
       ? `<h1>Signed in as ${escapeHtml(user.name)} (${escapeHtml(user.email)})</h1>
 <form method="post" action="/logout"><button type="submit">Sign out</button></form>`
-      : `<h1>Welcome</h1>
-<p>Catenga Focus is a desktop time-blocking app: plan in your calendar, then write notes and time your work for each block.</p>
-<p><a href="/login">Sign in</a> or <a href="/register">create an account</a>.</p>
-<p class="muted">An account is optional: Catenga Focus works fully without one.</p>`,
-    false,
+      : LANDING,
+    !user,
     // Google Search Console ownership check (lets Google Cloud accept this site as the app's home page).
     siteVerification ? `<meta name="google-site-verification" content="${escapeHtml(siteVerification)}">\n` : "",
   );
