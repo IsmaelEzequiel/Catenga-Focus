@@ -17,7 +17,7 @@ const item = (date: string, text: string, over: Partial<TodoItem> = {}): TodoIte
 
 describe("todos", () => {
   it("todoKey_identifies_block_and_position", () => {
-    expect(todoKey(item("2026-11-30", "x", { pos: 2 }))).toBe("2026-11-30|540|600|A|2");
+    expect(todoKey(item("2026-11-30", "x", { pos: 2, ord: 1 }))).toBe("2026-11-30|1|540|600|A|2");
   });
 
   it("mergeTicked_keeps_ticked_items_missing_from_fresh", () => {

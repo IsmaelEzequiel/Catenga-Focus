@@ -101,11 +101,11 @@ fn fence_run(line: &str) -> Option<(char, usize, &str)> {
     (len >= 3).then(|| (ch, len, &trimmed[len..]))
 }
 
-fn opens_fence(line: &str) -> Option<(char, usize)> {
+pub(crate) fn opens_fence(line: &str) -> Option<(char, usize)> {
     fence_run(line).map(|(ch, len, _)| (ch, len))
 }
 
-fn closes_fence(line: &str, ch: char, min_len: usize) -> bool {
+pub(crate) fn closes_fence(line: &str, ch: char, min_len: usize) -> bool {
     matches!(fence_run(line), Some((c, len, rest)) if c == ch && len >= min_len && rest.trim().is_empty())
 }
 

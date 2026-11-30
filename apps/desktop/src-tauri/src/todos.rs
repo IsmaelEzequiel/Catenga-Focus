@@ -1,6 +1,7 @@
 //! Todos (M18): checkbox lines (`- [ ] text`) inside block notes. The day file
 //! stays the source of truth; this module only reads and flips the marker.
 
+use crate::day_file;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +11,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct TodoRef {
     pub date: String,
+    /// The block's index in the day file; decides between blocks with the same heading.
+    pub ord: usize,
     pub start: u16,
     pub end: u16,
     pub title: String,
@@ -99,17 +102,20 @@ fn checkbox(line: &str) -> Option<(usize, bool, String)> {
     (!text.is_empty()).then_some((indent + 3, done, text))
 }
 
-/// Every checkbox outside fenced code, in order.
+/// Every checkbox outside fenced code (same fence rules as the day-file parser), in order.
 fn scan(body: &str) -> Vec<Found> {
     let mut found = Vec::new();
-    let mut fenced = false;
+    let mut fence: Option<(char, usize)> = None;
     let mut offset = 0;
     for raw in body.split_inclusive('\n') {
         let line = raw.trim_end_matches(['\n', '\r']);
-        let start = line.trim_start();
-        if start.starts_with("```") || start.starts_with("~~~") {
-            fenced = !fenced;
-        } else if !fenced && let Some((at, done, text)) = checkbox(line) {
+        if let Some((ch, len)) = fence {
+            if day_file::closes_fence(line, ch, len) {
+                fence = None;
+            }
+        } else if let Some(opener) = day_file::opens_fence(line) {
+            fence = Some(opener);
+        } else if let Some((at, done, text)) = checkbox(line) {
             found.push(Found {
                 marker: offset + at,
                 done,
@@ -194,6 +200,27 @@ mod tests {
             texts("~~~md\n- [ ] no\n~~~\n- [ ] yes"),
             vec![(0, "yes".into(), false)]
         );
+    }
+
+    #[test]
+    fn fences_follow_the_day_file_rules() {
+        // A longer fence is only closed by an equally long one; ``` inside it is code.
+        assert_eq!(
+            texts("````\n```\n- [ ] no\n````\n- [ ] yes"),
+            vec![(0, "yes".into(), false)]
+        );
+        // ~~~ inside ``` code is code, not a new fence.
+        assert_eq!(
+            texts("```\n~~~\n- [ ] no\n```\n- [ ] yes"),
+            vec![(0, "yes".into(), false)]
+        );
+        // "```js" inside an open fence doesn't close it.
+        assert_eq!(
+            texts("```\n```js\n- [ ] no\n```\n- [ ] yes"),
+            vec![(0, "yes".into(), false)]
+        );
+        // Indented 4+ spaces is not a fence.
+        assert_eq!(texts("    ```\n- [ ] yes"), vec![(0, "yes".into(), false)]);
     }
 
     #[test]

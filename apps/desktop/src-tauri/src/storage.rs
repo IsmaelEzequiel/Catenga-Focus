@@ -392,10 +392,13 @@ impl DayStore {
         let mut state = self.state();
         let date = todo.date.as_str();
         let LoadedDay { mut blocks, rev } = read_day(&self.root, date)?;
-        let Some(block) = blocks
-            .iter_mut()
-            .find(|b| b.start == todo.start && b.end == todo.end && b.title == todo.title)
-        else {
+        let same = |b: &Block| b.start == todo.start && b.end == todo.end && b.title == todo.title;
+        // The block at `ord` when it is still that block (headings can repeat), else the first match.
+        let at = match blocks.get(todo.ord) {
+            Some(b) if same(b) => Some(todo.ord),
+            _ => blocks.iter().position(same),
+        };
+        let Some(block) = at.map(|i| &mut blocks[i]) else {
             return Ok((TodoWrite::Stale, None));
         };
         let Some(body) = todos::set_done(&block.body, todo.pos, &todo.text, done) else {
@@ -1464,6 +1467,7 @@ mod tests {
     fn todo_ref(title: &str, pos: usize, text: &str) -> TodoRef {
         TodoRef {
             date: DATE.into(),
+            ord: 0,
             start: 540,
             end: 600,
             title: title.into(),
@@ -1489,6 +1493,37 @@ mod tests {
             s.set_todo(&todo_ref("A", 0, "x"), true).unwrap(),
             (TodoWrite::Done, None)
         );
+    }
+
+    #[test]
+    fn set_todo_picks_the_block_by_ord_when_headings_repeat() {
+        let tmp = TempDir::new();
+        let s = store(&tmp);
+        write_external(
+            &s,
+            "## 09:00–10:00 · A\n- [ ] x\n## 09:00–10:00 · A\n- [ ] x\n",
+        );
+        let second = TodoRef {
+            ord: 1,
+            ..todo_ref("A", 0, "x")
+        };
+        assert_eq!(s.set_todo(&second, true).unwrap().0, TodoWrite::Done);
+        assert_eq!(
+            fs::read_to_string(day_file_path(&s)).unwrap(),
+            "## 09:00–10:00 · A\n- [ ] x\n## 09:00–10:00 · A\n- [x] x\n"
+        );
+    }
+
+    #[test]
+    fn set_todo_falls_back_to_the_first_match_when_ord_moved() {
+        let tmp = TempDir::new();
+        let s = store(&tmp);
+        write_external(&s, "## 09:00–10:00 · A\n- [ ] x\n");
+        let moved = TodoRef {
+            ord: 3,
+            ..todo_ref("A", 0, "x")
+        };
+        assert_eq!(s.set_todo(&moved, true).unwrap().0, TodoWrite::Done);
     }
 
     #[test]

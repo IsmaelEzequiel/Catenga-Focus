@@ -1,7 +1,7 @@
 import type { TodoItem } from "../api";
 
-/** A todo's identity: its block (date, time range, title) and its position among the block's checkboxes. */
-export const todoKey = (t: TodoItem): string => `${t.date}|${t.start}|${t.end}|${t.title}|${t.pos}`;
+/** A todo's identity: its block (date, index in the file, time range, title) and its position among the block's checkboxes. */
+export const todoKey = (t: TodoItem): string => `${t.date}|${t.ord}|${t.start}|${t.end}|${t.title}|${t.pos}`;
 
 const byListOrder = (a: TodoItem, b: TodoItem) =>
   b.date.localeCompare(a.date) || a.start - b.start || a.ord - b.ord || a.pos - b.pos;

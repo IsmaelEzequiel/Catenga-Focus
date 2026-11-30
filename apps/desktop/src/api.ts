@@ -359,7 +359,7 @@ export const todos = () => invoke<TodoItem[]>("todos");
 /** `stale`: the note changed and no longer has that checkbox there; nothing was written. */
 export const todoSetDone = (t: TodoItem, done: boolean) =>
   invoke<{ status: "done" | "stale" }>("todo_set_done", {
-    todo: { date: t.date, start: t.start, end: t.end, title: t.title, pos: t.pos, text: t.text },
+    todo: { date: t.date, ord: t.ord, start: t.start, end: t.end, title: t.title, pos: t.pos, text: t.text },
     done,
   });
 
