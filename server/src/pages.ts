@@ -14,6 +14,7 @@ const STYLE = `
   *{box-sizing:border-box}
   body{margin:0;background:#F5EFE3;color:#1E2B22;font-family:Inter,system-ui,sans-serif;line-height:1.5}
   main{max-width:26rem;margin:0 auto;padding:2rem 1rem}
+  main.wide{max-width:44rem}
   .brand{display:flex;align-items:center;gap:.6rem;font-size:1.5rem;margin:0 0 1.5rem}
   .brand svg{flex:none}
   .brand b{font-weight:700}.brand span{font-weight:400}
@@ -25,9 +26,13 @@ const STYLE = `
   a{color:#1E2B22}
   .error{color:#C8553D;margin:0 0 1rem}
   .muted{color:#5B6459;font-size:.875rem}
+  .card h2{font-size:1rem;margin:1.5rem 0 .5rem}
+  .card ul{padding-left:1.25rem}
+  footer{margin-top:1rem;text-align:center}
+  footer a{color:#5B6459}
 `;
 
-export function layout(title: string, content: string): string {
+export function layout(title: string, content: string, wide = false): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -38,11 +43,12 @@ export function layout(title: string, content: string): string {
 <style>${STYLE}</style>
 </head>
 <body>
-<main>
+<main${wide ? ' class="wide"' : ""}>
 <p class="brand">${MARK}<span><b>Catenga</b> Focus</span></p>
 <div class="card">
 ${content}
 </div>
+<footer class="muted"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
 </main>
 </body>
 </html>
@@ -67,6 +73,7 @@ export const homePage = (user: { name: string; email: string } | null): string =
       ? `<h1>Signed in as ${escapeHtml(user.name)} (${escapeHtml(user.email)})</h1>
 <form method="post" action="/logout"><button type="submit">Sign out</button></form>`
       : `<h1>Welcome</h1>
+<p>Catenga Focus is a desktop time-blocking app: plan in your calendar, then write notes and time your work for each block.</p>
 <p><a href="/login">Sign in</a> or <a href="/register">create an account</a>.</p>
 <p class="muted">An account is optional: Catenga Focus works fully without one.</p>`,
   );
@@ -133,3 +140,100 @@ export const expiredPage = (): string =>
 
 export const errorPage = (title: string, message: string): string =>
   layout(title, `<h1>${escapeHtml(title)}</h1>\n<p>${escapeHtml(message)}</p>`);
+
+const LEGAL_UPDATED = "November 30, 2026";
+
+const contactLine = (email: string | null): string =>
+  email
+    ? `email <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>`
+    : "use the contact details on the page where you downloaded the app";
+
+export const privacyPage = (contactEmail: string | null): string =>
+  layout(
+    "Privacy Policy",
+    `<h1>Privacy Policy</h1>
+<p class="muted">Last updated: ${LEGAL_UPDATED}</p>
+<p>This policy explains what information Catenga Focus (“the app”, “we”) handles, why, and the choices you have. The app is built to keep your data on your own computer whenever possible.</p>
+
+<h2>Using the app without an account</h2>
+<p>The app works fully without an account. Your notes, time blocks, timer sessions, goals and settings are stored as files and a local database on your computer. We do not receive any of this data.</p>
+
+<h2>Information we collect</h2>
+<ul>
+<li><b>Account details (optional).</b> If you create an account we store your name and email address, used to sign you in with an emailed link and to identify your account.</li>
+<li><b>Synced data (optional).</b> If you sign in, the app syncs your notes and app data (such as projects, tags and goals) to our servers so they are available on your other computers. Notes are encrypted on your computer before upload. The encryption key is kept with your account, wrapped by a server key, so the service can provide it to your signed-in apps.</li>
+<li><b>Technical data.</b> Our servers process IP addresses and request logs to operate, secure and rate-limit the service. Sign-in sessions use a strictly necessary cookie. We do not use advertising or analytics cookies.</li>
+</ul>
+
+<h2>Google user data</h2>
+<p>Connecting Google Calendar is optional. When you connect it, the app asks Google for permission to read and modify your calendar data, and uses it only to:</p>
+<ul>
+<li>show your calendar events on the app’s timeline;</li>
+<li>create, change or delete events when you ask the app to (for example, when you create a time block);</li>
+<li>save small app details, such as the tags you put on a block, on the event itself.</li>
+</ul>
+<p>Your Google calendar data and Google sign-in tokens stay on your computer: the app talks to Google directly and never sends them to our servers. We do not sell Google user data, use it for advertising, or use it to train AI or machine-learning models, and no person reads it.</p>
+<p>Catenga Focus’s use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<p>You can disconnect Google Calendar in the app’s settings at any time, and revoke access from your <a href="https://myaccount.google.com/permissions">Google Account permissions</a> page.</p>
+
+<h2>How we use information</h2>
+<p>Only to provide the features you use: signing in, syncing your data, and keeping the service secure and working. We do not sell or rent personal information, and we do not use it for advertising.</p>
+
+<h2>Sharing</h2>
+<p>We share information only with service providers that help us run the service (hosting, storage and email delivery), under their own privacy and security terms; when required by law; or to protect the rights and safety of users and the service.</p>
+
+<h2>Retention and deletion</h2>
+<p>We keep account and synced data while your account exists. You can ask us to delete your account and all data stored on our servers at any time, and we will do so within 30 days. Data on your computer stays under your control: you can delete it at any time.</p>
+
+<h2>Security</h2>
+<p>Data is sent over encrypted connections, and synced notes are encrypted before they leave your computer. No method of storage or transmission is completely secure, but we work to protect your information.</p>
+
+<h2>Children</h2>
+<p>The app is not directed at children under 13, and we do not knowingly collect their personal information.</p>
+
+<h2>Changes</h2>
+<p>We may update this policy. The “last updated” date shows the latest version; significant changes will be announced in the app or on this site.</p>
+
+<h2>Contact</h2>
+<p>For questions or to request deletion of your data, ${contactLine(contactEmail)}.</p>`,
+    true,
+  );
+
+export const termsPage = (contactEmail: string | null): string =>
+  layout(
+    "Terms of Service",
+    `<h1>Terms of Service</h1>
+<p class="muted">Last updated: ${LEGAL_UPDATED}</p>
+<p>These terms apply to the Catenga Focus app and its online services (together, “the service”). By using the service you agree to them. If you do not agree, do not use the service.</p>
+
+<h2>The service</h2>
+<p>Catenga Focus is a time-blocking app for notes, timers and goals. An account is optional; some features, such as sync, need one. We may change, suspend or discontinue any part of the service at any time.</p>
+
+<h2>Your account</h2>
+<p>Give accurate information when you create an account and keep access to your email secure, since it is used to sign in. You are responsible for activity under your account.</p>
+
+<h2>Your content</h2>
+<p>You own the notes and other content you create. You give us only the permission needed to store, sync and transmit it to provide the service to you. Keep your own backups: the app stores your notes as files on your computer that you control.</p>
+
+<h2>Acceptable use</h2>
+<p>Do not misuse the service: no breaking the law, trying to access other users’ data, disrupting or overloading the service, or reverse-engineering it to harm it or its users.</p>
+
+<h2>Third-party services</h2>
+<p>Optional integrations, such as Google Calendar, are provided by third parties and governed by their own terms and privacy policies. How we handle data from them is described in our <a href="/privacy">Privacy Policy</a>.</p>
+
+<h2>Termination</h2>
+<p>You can stop using the service and ask us to delete your account at any time. We may suspend or close accounts that break these terms.</p>
+
+<h2>Disclaimer</h2>
+<p>The service is provided “as is” and “as available”, without warranties of any kind, express or implied, including fitness for a particular purpose and non-infringement. We do not guarantee that it will be uninterrupted or error-free, or that data will never be lost.</p>
+
+<h2>Limitation of liability</h2>
+<p>To the maximum extent permitted by law, we are not liable for any indirect, incidental, special or consequential damages, or for any loss of data, profits or revenue, arising from your use of the service.</p>
+
+<h2>Changes</h2>
+<p>We may update these terms. The “last updated” date shows the latest version; continuing to use the service after a change means you accept the new terms.</p>
+
+<h2>Contact</h2>
+<p>For questions about these terms, ${contactLine(contactEmail)}.</p>`,
+    true,
+  );

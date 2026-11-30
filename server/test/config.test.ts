@@ -10,6 +10,11 @@ describe("loadConfig", () => {
     expect(c).toMatchObject({ port: 8080, baseUrl: "http://localhost:8080", d1: null, resend: null });
   });
 
+  it("reads the optional CONTACT_EMAIL", () => {
+    expect(loadConfig({}).contactEmail).toBeNull();
+    expect(loadConfig({ CONTACT_EMAIL: " hi@example.com " }).contactEmail).toBe("hi@example.com");
+  });
+
   it("uses PORT and BASE_URL (trailing slash removed)", () => {
     const c = loadConfig({ PORT: "3000", BASE_URL: "https://x.example/" });
     expect(c).toMatchObject({ port: 3000, baseUrl: "https://x.example" });

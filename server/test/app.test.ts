@@ -87,6 +87,19 @@ describe("basics", () => {
     expect(await (await fetch(`${base}/register`)).text()).toContain('name="email"');
     expect(await (await fetch(`${base}/login`)).text()).toContain('name="email"');
   });
+
+  it("serves the privacy and terms pages, linked from every page", async () => {
+    const privacy = await fetch(`${base}/privacy`);
+    expect(privacy.status).toBe(200);
+    const text = await privacy.text();
+    expect(text).toContain("Privacy Policy");
+    expect(text).toContain("Limited Use requirements");
+    expect(text).not.toContain("mailto:"); // no CONTACT_EMAIL in tests
+    expect(await (await fetch(`${base}/terms`)).text()).toContain("Terms of Service");
+    const home = await (await fetch(`${base}/`)).text();
+    expect(home).toContain('href="/privacy"');
+    expect(home).toContain('href="/terms"');
+  });
 });
 
 describe("register and login (web)", () => {

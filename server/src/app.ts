@@ -26,7 +26,9 @@ import {
   expiredPage,
   homePage,
   loginPage,
+  privacyPage,
   registerPage,
+  termsPage,
   verifyPage,
   type AppParams,
 } from "./pages.js";
@@ -41,6 +43,8 @@ export type AppDeps = {
   blobs?: BlobStore;
   /** Master key (32 bytes) that wraps each user's notes key. Without both, notes routes answer 503. */
   notesKek?: Buffer;
+  /** Shown on the privacy and terms pages; without it they point to the download page. */
+  contactEmail?: string | null;
   now?: () => number;
 };
 
@@ -79,7 +83,7 @@ const bearer = (req: Request): string | null => {
   return m?.[1] ?? null;
 };
 
-export function createApp({ db, mailer, baseUrl, blobs, notesKek, now = Date.now }: AppDeps): express.Express {
+export function createApp({ db, mailer, baseUrl, blobs, notesKek, contactEmail = null, now = Date.now }: AppDeps): express.Express {
   const app = express();
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
@@ -151,6 +155,14 @@ export function createApp({ db, mailer, baseUrl, blobs, notesKek, now = Date.now
   app.get("/", async (req, res) => {
     const session = cookieValue(req, COOKIE);
     html(res, 200, homePage(session ? await getSessionUser(db, session, now()) : null));
+  });
+
+  app.get("/privacy", (_req, res) => {
+    html(res, 200, privacyPage(contactEmail));
+  });
+
+  app.get("/terms", (_req, res) => {
+    html(res, 200, termsPage(contactEmail));
   });
 
   app.get("/register", (req, res) => {
